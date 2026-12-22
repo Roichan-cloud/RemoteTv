@@ -21,8 +21,8 @@ jobs:
           echo "$KEY" | base64 -d > "$RUNNER_TEMP/youtv.jks"
       - name: Nomor versi
         run: |
-          echo "VER=3.0.$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
-          echo "const VERSION='3.0.$GITHUB_RUN_NUMBER';" > www/version.js
+          echo "VER=3.2.$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
+          echo "const VERSION='3.2.$GITHUB_RUN_NUMBER';" > www/version.js
       - run: npm install
       - run: npx cap add android
       - run: npx cap sync android

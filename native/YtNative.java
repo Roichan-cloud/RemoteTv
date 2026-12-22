@@ -1,12 +1,8 @@
 package id.remote.youtube;
-import android.app.Activity;
 import android.content.Intent;
 import android.os.Build;
-import android.speech.RecognizerIntent;
-import androidx.activity.result.ActivityResult;
 import com.getcapacitor.*;
 import com.getcapacitor.annotation.*;
-import java.util.ArrayList;
 
 @CapacitorPlugin(name = "YtNative")
 public class YtNative extends Plugin {
@@ -30,21 +26,5 @@ public class YtNative extends Plugin {
         getContext().startForegroundService(new Intent(getContext(), MediaService.class));
       c.resolve();
     } catch (Exception e) { c.reject(e.getMessage()); }
-  }
-  @PluginMethod public void voice(PluginCall c) {
-    Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-      .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-      .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "id-ID");
-    try { startActivityForResult(c, i, "heard"); }
-    catch (Exception e) { c.reject("Pengenal suara tidak tersedia"); }
-  }
-  @ActivityCallback private void heard(PluginCall c, ActivityResult r) {
-    if (c == null) return;
-    String text = "";
-    if (r.getResultCode() == Activity.RESULT_OK && r.getData() != null) {
-      ArrayList<String> x = r.getData().getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
-      if (x != null && !x.isEmpty()) text = x.get(0);
-    }
-    c.resolve(new JSObject().put("text", text));
   }
 }
