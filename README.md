@@ -1,3 +1,3 @@
-# Remote YouTube
-Build: push ke GitHub, buka tab Actions, unduh artifact `remote-youtube-apk`.
-Memakai protokol tidak resmi YouTube, bisa berubah sewaktu-waktu.
+# YouTV
+Secrets wajib: KEYSTORE_BASE64, KEYSTORE_PASSWORD (alias: youtv).
+Build lewat tab Actions, unduh artifact youtv-apk.

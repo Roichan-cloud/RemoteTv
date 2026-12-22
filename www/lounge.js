@@ -84,3 +84,7 @@ async function search(q) {
   })(asJson(r.data));
   return out;
 }
+async function suggest(q) {
+  const r = await http('https://suggestqueries.google.com/complete/search?client=firefox&ds=yt&hl=id&q=' + encodeURIComponent(q));
+  return asJson(r.data)[1].slice(0, 6);
+}
