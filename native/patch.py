@@ -21,3 +21,23 @@ android {
   } }
 }
 ''' % (int(os.environ.get('GITHUB_RUN_NUMBER','1'))+1, os.environ['RUNNER_TEMP']))
+
+# Ikon aplikasi: buang ikon bawaan Capacitor, pasang ikon YouTV
+import re
+res = pathlib.Path('android/app/src/main/res')
+for old in res.glob('*/ic_launcher*'):
+    old.unlink()
+shutil.copytree('native/res', res, dirs_exist_ok=True)
+s = m.read_text().replace('@mipmap/ic_launcher_round', '@mipmap/ic_youtv_round').replace('@mipmap/ic_launcher', '@mipmap/ic_youtv')
+m.write_text(s)
+
+# Splash bawaan Android: latar hitam + logo
+st = res / 'values/styles.xml'
+new = '''<style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@android:color/black</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon</item>
+        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
+    </style>'''
+x, count = re.subn(r'<style name="AppTheme.NoActionBarLaunch".*?</style>', new, st.read_text(), flags=re.S)
+assert count == 1, 'Tema splash tidak ditemukan'
+st.write_text(x)

@@ -19,7 +19,6 @@ jobs:
           echo "$KEY" | base64 -d > "$RUNNER_TEMP/youtv.jks"
       - run: npm install
       - run: npx cap add android
-      - run: npx capacitor-assets generate --android
       - run: npx cap sync android
       - run: python3 native/patch.py
       - run: chmod +x gradlew && ./gradlew assembleDebug
