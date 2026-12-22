@@ -1,8 +1,8 @@
-const I={play:'M8 5l11 7-11 7z',pause:'M8 5v14M16 5v14',prev:'M18 5L8 12l10 7zM6 5v14',next:'M6 5l10 7-10 7zM18 5v14',back:'M9 7L4 12l5 5M4 12h11a5 5 0 010 10',skip:'M4 5l8 7-8 7zM13 5l8 7-8 7z',heart:'M12 20s-8-5-8-11a4.5 4.5 0 018-3 4.5 4.5 0 018 3c0 6-8 11-8 11z',up:'M6 15l6-6 6 6',down:'M6 9l6 6 6-6',left:'M15 6l-6 6 6 6',right:'M9 6l6 6-6 6',tv:'M3 6h18v12H3zM8 22h8',search:'M11 4a7 7 0 100 14 7 7 0 000-14zM16 16l5 5',list:'M4 6h16M4 12h16M4 18h10',plus:'M12 5v14M5 12h14',x:'M6 6l12 12M18 6L6 18',mic:'M9 6a3 3 0 016 0v5a3 3 0 01-6 0zM5 11a7 7 0 0014 0M12 18v4',drag:'M5 9h14M5 15h14',mix:'M4 6h4l8 12h4M4 18h4l8-12h4',gear:'M4 7h16M4 17h16M9 4v6M15 14v6'};
+const I={dots:'M12 5v.1M12 12v.1M12 19v.1',play:'M8 5l11 7-11 7z',pause:'M8 5v14M16 5v14',prev:'M18 5L8 12l10 7zM6 5v14',next:'M6 5l10 7-10 7zM18 5v14',back:'M9 7L4 12l5 5M4 12h11a5 5 0 010 10',skip:'M4 5l8 7-8 7zM13 5l8 7-8 7z',heart:'M12 20s-8-5-8-11a4.5 4.5 0 018-3 4.5 4.5 0 018 3c0 6-8 11-8 11z',up:'M6 15l6-6 6 6',down:'M6 9l6 6 6-6',left:'M15 6l-6 6 6 6',right:'M9 6l6 6-6 6',tv:'M3 6h18v12H3zM8 22h8',search:'M11 4a7 7 0 100 14 7 7 0 000-14zM16 16l5 5',list:'M4 6h16M4 12h16M4 18h10',plus:'M12 5v14M5 12h14',x:'M6 6l12 12M18 6L6 18',mic:'M9 6a3 3 0 016 0v5a3 3 0 01-6 0zM5 11a7 7 0 0014 0M12 18v4',drag:'M5 9h14M5 15h14',mix:'M4 6h4l8 12h4M4 18h4l8-12h4',gear:'M4 7h16M4 17h16M9 4v6M15 14v6'};
 const ic=n=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${I[n]}"/></svg>`;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const $=id=>document.getElementById(id);
-const COLORS={Merah:'#d50000',Ungu:'#6750a4',Biru:'#1565c0',Hijau:'#2e7d32'};
+const COLORS={Merah:'#e10600',Ungu:'#6750a4',Biru:'#1565c0',Hijau:'#2e7d32'};
 let db={tvs:[],cur:0,name:'YouTV',queue:[],lists:[],fav:[],hist:[],searches:[],color:'Merah',pad:false,guide:false,auto:true};
 try{Object.assign(db,JSON.parse(localStorage.db||'{}'))}catch{}
 const save=()=>localStorage.db=JSON.stringify(db);
@@ -29,7 +29,8 @@ const toggle=v=>{db.fav=db.fav.some(x=>x.id===v.id)?db.fav.filter(x=>x.id!==v.id
 let cards=[];
 const vid=(v,extra='',drag)=>`<div class="c" data-v="${cards.push(v)-1}" ${drag!=null?`data-q="${drag}"`:''}>${drag!=null?`<span class="h" data-h="${drag}" aria-label="Seret untuk mengurutkan">${ic('drag')}</span>`:''}<img src="https://i.ytimg.com/vi/${esc(v.id)}/mqdefault.jpg" alt=""><div class="g1"><b>${esc(v.title)}</b><small>${esc(v.sub)}</small></div>${B(ic('play'),()=>play(v),'Putar','p')}${extra}</div>`;
 const found=v=>vid(v,B(ic('plus'),()=>enqueue(v),'Tambah ke antrean'));
-const close=()=>$('o').innerHTML='';
+const close=()=>{$('o').innerHTML='';$('o').className=''};
+const dots=()=>{$('o').className='top';$('o').innerHTML=`<div class="drop">${B('Tentang',()=>{close();go('Tentang')})}</div>`};
 const sheet=h=>$('o').innerHTML=`<div class="sheet">${h}</div>`;
 function menu(v){sheet(`<b>${esc(v.title)}</b>`+B('Putar sekarang',()=>{close();return play(v)})+B('Tambah ke antrean',()=>{close();enqueue(v);render()})+B('Favorit / batal favorit',()=>{close();toggle(v)})+B('Tutup',close))}
 const GUIDE=[['M3 5h18v12H3zM8 21h8M10 8l6 3-6 3z','Buka YouTube di TV','Pastikan TV tersambung ke internet.'],
@@ -45,16 +46,26 @@ async function doSearch(q){query=q.trim();if(!query)return;
 const chips=a=>`<div class="r" style="flex-wrap:wrap;justify-content:start">${a.map(s=>B(esc(s),()=>doSearch(s))).join('')}</div>`;
 const views={
  Remote(){const v=current();return `
-  <div class="r">${ic('tv')}<b class="g1">${esc(L.tv?.name||'Belum ada TV')}</b>${B('Ganti',()=>go('Atur'))}</div>
-  <div class="c"><div class="g1"><b>${v?esc(v.title):'Belum ada info video'}</b><small id="time"></small><input id="bar" type="range" max="1000" value="0" aria-label="Posisi video"></div>${v?B(ic('heart'),()=>toggle(v),'Favorit'):''}</div>
-  <div class="r g">${B('D-pad',()=>{db.pad=false;render()},'',db.pad?'':'p')}${B('Touchpad',()=>{db.pad=true;render()},'',db.pad?'p':'')}</div>
-  ${db.pad?'<div id="pad">Geser untuk arah<br>Ketuk untuk OK</div>':`<div class="d"><i></i>${B(ic('up'),()=>dpad('UP'),'Atas','k')}<i></i>${B(ic('left'),()=>dpad('LEFT'),'Kiri','k')}${B('OK',()=>dpad('ENTER'),'','p')}${B(ic('right'),()=>dpad('RIGHT'),'Kanan','k')}<i></i>${B(ic('down'),()=>dpad('DOWN'),'Bawah','k')}<i></i></div>`}
+  <div class="tag"><i></i><span>${esc(L.tv?.name||'Belum ada TV')}</span>${B('Ganti',()=>go('Atur'))}</div>
+  <div class="screen">${v?`<img src="https://i.ytimg.com/vi/${esc(v.id)}/mqdefault.jpg" alt="">`:''}<div class="g1"><b>${v?esc(v.title):'Belum ada video'}</b><small id="time"></small></div>${v?B(ic('heart'),()=>toggle(v),'Favorit'):''}</div>
+  <input id="bar" type="range" max="1000" value="0" aria-label="Posisi video">
+  <div class="seg">${B('−10',()=>seek(pos()-10))}${B(ic('prev'),cmd('previous'),'Sebelumnya')}${B(ic('play'),cmd('play'),'Putar','p')}${B(ic('pause'),cmd('pause'),'Jeda')}${B(ic('next'),cmd('next'),'Berikutnya')}${B('+10',()=>seek(pos()+10))}</div>
+  <div class="mode">${B('D-pad',()=>{db.pad=false;render()},'',db.pad?'':'on')}${B('Touchpad',()=>{db.pad=true;render()},'',db.pad?'on':'')}</div>
+  ${db.pad?'<div id="pad">Geser untuk arah<br>Ketuk untuk OK</div>':`<div class="d"><i></i>${B(ic('up'),()=>dpad('UP'),'Atas')}<i></i>${B(ic('left'),()=>dpad('LEFT'),'Kiri')}${B('OK',()=>dpad('ENTER'),'','p')}${B(ic('right'),()=>dpad('RIGHT'),'Kanan')}<i></i>${B(ic('down'),()=>dpad('DOWN'),'Bawah')}<i></i></div>`}
   <div class="r g">${B(ic('back')+'Kembali',()=>dpad('BACK'))}${B(ic('skip')+'Lewati iklan',cmd('skipAd'))}</div>
-  <div class="r">${B('−10d',()=>seek(pos()-10))}${B(ic('prev'),cmd('previous'),'Sebelumnya')}${B(ic('play'),cmd('play'),'Putar','p')}${B(ic('pause'),cmd('pause'),'Jeda','p')}${B(ic('next'),cmd('next'),'Berikutnya')}${B('+10d',()=>seek(pos()+10))}</div>
-  <label>Volume<input type="range" max="100" value="30" data-cmd="setVolume" data-key="volume"></label>
-  <label>Subtitle<select id="cc"><option value="-">Pilih…</option><option value="">Mati</option><option value="id">Indonesia</option><option value="en">Inggris</option></select></label>
-  <div class="r g">${B('Autoplay nyala',cmd('setAutoplayMode',{autoplayMode:'ENABLED'}))}${B('Autoplay mati',cmd('setAutoplayMode',{autoplayMode:'DISABLED'}))}</div>
-  <label>Kecepatan<select data-cmd="setPlaybackSpeed" data-key="playbackSpeed"><option>0.5</option><option value="1" selected>Normal</option><option>1.25</option><option>1.5</option><option>2</option></select></label>`},
+  <div class="opt"><span>Volume</span><input aria-label="Volume" type="range" max="100" value="30" data-cmd="setVolume" data-key="volume"></div>
+  <div class="opt"><span>Subtitle</span><select id="cc" aria-label="Subtitle"><option value="-">Pilih…</option><option value="">Mati</option><option value="id">Indonesia</option><option value="en">Inggris</option></select></div>
+  <div class="opt"><span>Kecepatan</span><select aria-label="Kecepatan" data-cmd="setPlaybackSpeed" data-key="playbackSpeed"><option>0.5</option><option value="1" selected>Normal</option><option>1.25</option><option>1.5</option><option>2</option></select></div>
+  <div class="opt"><span>Autoplay</span><div class="r g">${B('Nyala',cmd('setAutoplayMode',{autoplayMode:'ENABLED'}))}${B('Mati',cmd('setAutoplayMode',{autoplayMode:'DISABLED'}))}</div></div>`},
+ Tentang(){const sec=(a,b)=>`<h2>${a}</h2><p>${b}</p>`;return `<div class="about" style="display:flex;flex-direction:column;gap:10px">
+  <b>YouTV, versi ${VERSION}</b>
+  ${sec('Tentang aplikasi','YouTV mengubah HP jadi remote untuk YouTube di TV. Masukkan kode TV, lalu kendalikan pemutaran, cari video, dan susun antrean dari genggaman.')}
+  ${sec('Fitur utama','D-pad dan touchpad, cari dengan suara, antrean dan playlist, favorit, kontrol dari layar kunci.')}
+  <div class="studio">DIBUAT OLEH<img src="isl.png" alt="Logo IAN STUDIO LOCALIZE"><b>IAN STUDIO LOCALIZE</b></div>
+  ${sec('Privasi','Daftar TV, favorit, dan riwayat disimpan di HP Anda. Kata pencarian dan perintah dikirim ke YouTube.')}
+  ${sec('Catatan','Aplikasi tidak resmi, tidak berafiliasi dengan YouTube atau Google. YouTube adalah merek dagang Google LLC.')}
+  ${sec('Kredit teknologi','Dibangun dengan Capacitor. Protokol TV mengacu pada pustaka pyytlounge.')}
+  ${B('Panduan pairing',()=>{step=0;guide()})}<small>© 2026 IAN STUDIO LOCALIZE</small></div>`},
  Cari(){return `<div class="r"><input id="q" type="search" enterkeyhint="search" placeholder="Cari atau tempel link" value="${esc(query)}">${B(ic('mic'),async()=>{if(!N)throw Error('Hanya di aplikasi Android');const r=await N.voice();if(r.text)await doSearch(r.text)},'Cari dengan suara','p')}</div>
   <div id="sg"></div>${results.length?results.map(found).join(''):chips(db.searches)}${db.searches.length?B('Hapus riwayat pencarian',()=>{db.searches=[];render()}):''}`},
  Antrean(){const tabs=`<div class="r g">${B('Antrean',()=>{sub='queue';render()},'',sub=='queue'?'p':'')}${B('Playlist',()=>{sub='lists';render()},'',sub=='lists'?'p':'')}</div>`;
@@ -71,7 +82,7 @@ const views={
   `<small>YouTV versi ${VERSION}</small><h3>Favorit</h3>${db.fav.map(found).join('')}<h3>Riwayat</h3>${db.hist.map(found).join('')}`}
 };
 function mini(){const v=current();$('mini').innerHTML=page=='Remote'||!v?'':`<div class="g1">${B(esc(v.title),()=>go('Remote'),'','k')}</div>${B(ic(L.state.state=='1'?'pause':'play'),cmd(L.state.state=='1'?'pause':'play'),'Putar atau jeda','p')}${B(ic('next'),cmd('next'),'Berikutnya')}`}
-function render(){acts=[];cards=[];$('m').innerHTML=`<h1>${page}</h1>`+views[page]();mini();
+function render(){acts=[];cards=[];$('m').innerHTML=`<header>${page=='Tentang'?B(ic('left'),()=>go('Remote'),'Kembali','k'):''}<h1>${page}</h1>${page=='Tentang'?'':B(ic('dots'),dots,'Menu','k')}</header>`+views[page]();mini();
  $('n').innerHTML=[['Remote','tv'],['Cari','search'],['Antrean','list'],['Atur','gear']].map(([p,i])=>B(ic(i)+p,()=>go(p),'',p==page?'on':'')).join('');tick()}
 const go=p=>{page=p;scrollTo(0,0);render()};
 function tick(){const b=$('bar');if(!b||busy)return;const d=+L.state.duration||0;b.value=d?pos()/d*1000:0;$('time').textContent=d?fmt(pos())+' / '+fmt(d):''}
