@@ -1,5 +1,7 @@
 name: Build APK
 on: [push, workflow_dispatch]
+permissions:
+  contents: write
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -17,13 +19,29 @@ jobs:
         run: |
           test -n "$KEY" || { echo "Secret KEYSTORE_BASE64 belum diisi"; exit 1; }
           echo "$KEY" | base64 -d > "$RUNNER_TEMP/youtv.jks"
+      - name: Nomor versi
+        run: |
+          echo "VER=2.2.$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
+          echo "const VERSION='2.2.$GITHUB_RUN_NUMBER';" > www/version.js
       - run: npm install
       - run: npx cap add android
       - run: npx cap sync android
       - run: python3 native/patch.py
       - run: chmod +x gradlew && ./gradlew assembleDebug
         working-directory: android
+      - name: Cek ikon di APK
+        run: |
+          AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt | tail -1)
+          "$AAPT" dump badging android/app/build/outputs/apk/debug/app-debug.apk | grep -E "version|icon|label"
+          cp android/app/build/outputs/apk/debug/app-debug.apk youtv.apk
       - uses: actions/upload-artifact@v4
         with:
           name: youtv-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: youtv.apk
+      - name: Terbitkan ke Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES: ${{ github.event.head_commit.message }}
+        run: |
+          gh release create "v$VER" youtv.apk --title "YouTV $VER" --notes "${NOTES:-Build manual}" --target "$GITHUB_SHA" \
+          || gh release upload "v$VER" youtv.apk --clobber

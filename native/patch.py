@@ -12,7 +12,10 @@ m.write_text(s)
 with open('android/app/build.gradle','a') as g:
     g.write('''
 android {
-  defaultConfig { versionCode %s }
+  defaultConfig {
+    versionCode %s
+    versionName "%s"
+  }
   signingConfigs { debug {
     storeFile file("%s/youtv.jks")
     storePassword System.getenv("KEYSTORE_PASSWORD")
@@ -20,7 +23,7 @@ android {
     keyPassword System.getenv("KEYSTORE_PASSWORD")
   } }
 }
-''' % (int(os.environ.get('GITHUB_RUN_NUMBER','1'))+1, os.environ['RUNNER_TEMP']))
+''' % (int(os.environ.get('GITHUB_RUN_NUMBER','1'))+1, os.environ['VER'], os.environ['RUNNER_TEMP']))
 
 # Ikon aplikasi: buang ikon bawaan Capacitor, pasang ikon YouTV
 import re
@@ -29,7 +32,10 @@ for old in res.glob('*/ic_launcher*'):
     old.unlink()
 shutil.copytree('native/res', res, dirs_exist_ok=True)
 s = m.read_text().replace('@mipmap/ic_launcher_round', '@mipmap/ic_youtv_round').replace('@mipmap/ic_launcher', '@mipmap/ic_youtv')
+s = s.replace('<activity', '<activity android:icon="@mipmap/ic_youtv" android:roundIcon="@mipmap/ic_youtv_round"', 1)
 m.write_text(s)
+for old in res.glob('drawable*/splash.png'):  # gambar splash bawaan Capacitor
+    old.unlink()
 
 # Splash bawaan Android: latar hitam + logo
 st = res / 'values/styles.xml'

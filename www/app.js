@@ -68,7 +68,7 @@ const views={
   B('Sambung otomatis: '+(db.auto?'nyala':'mati'),()=>{db.auto=!db.auto;render()})+
   `<label>Nama HP di notifikasi TV<input id="nm" value="${esc(db.name)}"></label>`+B('Simpan nama',()=>{db.name=L.name=$('nm').value.trim()||'YouTV';L.sid=null;toast('Nama disimpan')})+
   `<b>Warna tema</b><div class="r g">${Object.keys(COLORS).map(c=>B(c,()=>{db.color=c;theme();render()},'',db.color==c?'p':'')).join('')}</div>`+
-  `<h3>Favorit</h3>${db.fav.map(found).join('')}<h3>Riwayat</h3>${db.hist.map(found).join('')}`}
+  `<small>YouTV versi ${VERSION}</small><h3>Favorit</h3>${db.fav.map(found).join('')}<h3>Riwayat</h3>${db.hist.map(found).join('')}`}
 };
 function mini(){const v=current();$('mini').innerHTML=page=='Remote'||!v?'':`<div class="g1">${B(esc(v.title),()=>go('Remote'),'','k')}</div>${B(ic(L.state.state=='1'?'pause':'play'),cmd(L.state.state=='1'?'pause':'play'),'Putar atau jeda','p')}${B(ic('next'),cmd('next'),'Berikutnya')}`}
 function render(){acts=[];cards=[];$('m').innerHTML=`<h1>${page}</h1>`+views[page]();mini();
