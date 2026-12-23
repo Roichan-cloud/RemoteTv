@@ -9,7 +9,7 @@ const save=()=>localStorage.db=JSON.stringify(db);
 const theme=()=>document.documentElement.style.setProperty('--p',COLORS[db.color]);
 let page='Remote',results=[],query='',sub='queue',acts=[],busy=false,step=0,sent='';
 const N=window.Capacitor?.Plugins?.YtNative;
-L.name=db.name;if(db.tvs[db.cur])L.use(db.tvs[db.cur]);
+L.name=db.name;L.canAuto=()=>db.auto;let nearby=[];if(db.tvs[db.cur])L.use(db.tvs[db.cur]);
 const toast=s=>{$('t').textContent=s;clearTimeout(toast.i);toast.i=setTimeout(()=>$('t').textContent='',3000)};
 const run=async f=>{try{await f();save()}catch(e){toast(e.message||'Terjadi kesalahan')}};
 const B=(html,fn,label,cls='')=>`<button class="${cls}" data-a="${acts.push(fn)-1}" ${label?`aria-label="${label}"`:''}>${html}</button>`;
@@ -17,6 +17,13 @@ const cmd=(c,a)=>()=>L.send(c,a);
 const dpad=k=>L.send('dpadCommand',{key:k});
 const pos=()=>{const s=L.state,p=+(s.currentTime||0)+(s.state=='1'?(Date.now()-s.at)/1000:0);return Math.min(p,+s.duration||p)};
 const fmt=x=>Math.floor(x/60)+':'+String(Math.floor(x%60)).padStart(2,'0');
+const arrow=k=>Object.assign(()=>dpad(k),{rep:true});
+const buzz=()=>navigator.vibrate?.(15);
+const up=()=>!!L.sid&&L.online!==false;
+let hold=0,holdTimer,chain=Promise.resolve(),tap={at:0},shown=false;
+const stopHold=()=>{hold++;clearTimeout(holdTimer)};
+function startHold(fn){const id=hold;const step=async()=>{if(id!==hold)return;skipClick=true;buzz();
+  try{await fn()}catch(e){toast(e.message);return}if(id===hold)holdTimer=setTimeout(step,180)};holdTimer=setTimeout(step,450)}
 const seek=x=>{const newTime=Math.max(0,x);Object.assign(L.state,{currentTime:newTime,at:Date.now()});tick();media();return L.send('seekTo',{newTime})};
 const known=id=>[...results,...db.hist,...db.fav,...db.queue].find(v=>v.id===id)||{id,title:'Video '+id,sub:''};
 const current=()=>L.state.videoId?known(L.state.videoId):null;
@@ -50,12 +57,48 @@ async function doSearch(q){query=q.trim();if(!query)return;
  if(!id)db.searches=[query,...db.searches.filter(x=>x!==query)].slice(0,8);
  if(page=='Cari')render()}
 const chips=a=>`<div class="r" style="flex-wrap:wrap;justify-content:start">${a.map(s=>B(esc(s),()=>doSearch(s))).join('')}</div>`;
+const setMode=x=>{db.mode=x;render()};
+const modes=()=>`<div class="r g">${[['dpad','D-pad'],['pad','Touchpad'],['tv','TV Klasik']].map(([k,t])=>B(t,()=>setMode(k),'',(db.mode||'dpad')==k?'p':'')).join('')}</div>`;
+const volume=d=>async()=>{const v=Math.max(0,Math.min(100,(L.volume??30)+d));await L.send('setVolume',{volume:v});L.volume=v;toast('Volume '+v)};
+const K=(t,fn,cls='')=>B(t,fn,'',cls);
+function classic(){return `${modes()}<div class="casing">
+ <div class="tag2"><span class="dot ${up()?'on':''}"></span>${esc(L.tv?.name||'Belum ada TV')} (${up()?'terhubung':'terputus'})</div>
+ <div class="r g">${K('Kembali',()=>dpad('BACK'))}${K('Lewati iklan',cmd('skipAd'))}</div>
+ <div class="d"><i></i>${B(ic('up'),arrow('UP'),'Atas')}<i></i>${B(ic('left'),arrow('LEFT'),'Kiri')}${K('OK',()=>dpad('ENTER'),'p')}${B(ic('right'),arrow('RIGHT'),'Kanan')}<i></i>${B(ic('down'),arrow('DOWN'),'Bawah')}<i></i></div>
+ <div class="r g">${K(ic('play')+'Putar',cmd('play'))}${K(ic('pause')+'Jeda',cmd('pause'))}</div>
+ <div class="r g">${K('Mundur 10d',()=>seek(pos()-10))}${K('Maju 10d',()=>seek(pos()+10))}</div>
+ <div class="r g">${K('Sebelumnya',cmd('previous'))}${K('Berikutnya',cmd('next'))}</div>
+ <div class="r g">${K('Volume −',volume(-10))}${K('Volume +',volume(10))}</div>
+ ${L.sid?'':K('Sambungkan',async()=>{if(!L.tv)return go('Atur');await L.connect();render()},'p')}</div>`}
+// touchpad layar penuh: dibuat sekali agar tidak hilang saat tampilan diperbarui
+function full(){const f=$('full');if(page!='Remote'||db.mode!='pad'){f.innerHTML='';return}
+ if(f.innerHTML)return;
+ f.innerHTML=`<div id="pad"><p>Geser: arah<br>Ketuk: OK<br>Ketuk dua jari: jeda / putar<br>Tahan: kembali</p><i id="knob"></i></div><button id="exit">Tutup touchpad</button>`}
+let p=null;const fingers=new Set();
+const send=k=>{buzz();chain=chain.then(()=>dpad(k)).catch(e=>toast(e.message))};
+const way=(x,y)=>Math.abs(x)>Math.abs(y)?(x>0?'RIGHT':'LEFT'):(y>0?'DOWN':'UP');
+const dot=(e,on)=>{const k=$('knob');if(!k)return;k.style.left=e.clientX+'px';k.style.top=e.clientY+'px';k.className=on?'on':''};
+document.addEventListener('pointerdown',e=>{if(e.target.id!='pad')return;fingers.add(e.pointerId);
+ if(fingers.size>1){if(p){p.multi=true;clearTimeout(p.timer)}return}
+ p={id:e.pointerId,x:e.clientX,y:e.clientY,ax:e.clientX,ay:e.clientY};dot(e,true);
+ p.timer=setTimeout(()=>{p.done=true;send('BACK');toast('Kembali')},550)});
+document.addEventListener('pointermove',e=>{if(!p||e.pointerId!=p.id)return;dot(e,true);
+ if(Math.hypot(e.clientX-p.x,e.clientY-p.y)>14){p.moved=true;clearTimeout(p.timer)}
+ const x=e.clientX-p.ax,y=e.clientY-p.ay;
+ if(!p.multi&&!p.done&&Math.hypot(x,y)>=55){p.ax=e.clientX;p.ay=e.clientY;p.stepped=true;send(way(x,y))}});
+function lift(e){if(!fingers.delete(e.pointerId)||!p)return;
+ if(e.pointerId==p.id)p.end={x:e.clientX-p.x,y:e.clientY-p.y};
+ if(fingers.size)return;const a=p;p=null;clearTimeout(a.timer);dot(e,false);
+ if(e.type=='pointercancel'||a.done||a.stepped)return;
+ if(a.multi){if(!a.moved){buzz();run(()=>L.send(L.state.state=='1'?'pause':'play'))}return}
+ const d=a.end||{x:0,y:0};send(Math.hypot(d.x,d.y)<30?'ENTER':way(d.x,d.y))}
+document.addEventListener('pointerup',lift);document.addEventListener('pointercancel',lift);
 const views={
- Remote(){const v=current();return `
-  <div class="r">${ic('tv')}<b class="g1">${esc(L.tv?.name||'Belum ada TV')}</b>${B('Ganti',()=>go('Atur'))}</div>
-  <div class="c"><div class="g1"><b>${v?esc(v.title):'Belum ada info video'}</b><small id="time"></small><input id="bar" type="range" max="1000" value="0" aria-label="Posisi video"></div>${v?B(ic('heart'),()=>toggle(v),'Favorit'):''}</div>
-  <div class="r g">${B('D-pad',()=>{db.pad=false;render()},'',db.pad?'':'p')}${B('Touchpad',()=>{db.pad=true;render()},'',db.pad?'p':'')}</div>
-  ${db.pad?'<div id="pad">Geser untuk arah<br>Ketuk untuk OK<i id="knob"></i></div>':`<div class="d"><i></i>${B(ic('up'),()=>dpad('UP'),'Atas','k')}<i></i>${B(ic('left'),()=>dpad('LEFT'),'Kiri','k')}${B('OK',()=>dpad('ENTER'),'','p')}${B(ic('right'),()=>dpad('RIGHT'),'Kanan','k')}<i></i>${B(ic('down'),()=>dpad('DOWN'),'Bawah','k')}<i></i></div>`}
+ Remote(){if(db.mode=='tv')return classic();const v=current();return `
+  <div class="r"><span class="dot ${up()?'on':''}"></span><b class="g1"><small>${up()?'Terhubung':'Terputus'}</small>${esc(L.tv?.name||'Belum ada TV')}</b>${L.sid?B('Ganti',()=>go('Atur')):B('Sambungkan',async()=>{if(!L.tv)return go('Atur');await L.connect();toast('TV terhubung');render()},'','p')}</div>
+  <div class="c screen"><div class="g1"><b>${v?esc(v.title):'Belum ada info video'}</b><small id="time"></small><input id="bar" type="range" max="1000" value="0" aria-label="Posisi video"></div>${v?B(ic('heart'),()=>toggle(v),'Favorit'):''}</div>
+  ${modes()}
+  <div class="d"><i></i>${B(ic('up'),arrow('UP'),'Atas','k')}<i></i>${B(ic('left'),arrow('LEFT'),'Kiri','k')}${B('OK',()=>dpad('ENTER'),'','p')}${B(ic('right'),arrow('RIGHT'),'Kanan','k')}<i></i>${B(ic('down'),arrow('DOWN'),'Bawah','k')}<i></i></div>
   <div class="r g">${B(ic('back')+'Kembali',()=>dpad('BACK'))}${B(ic('skip')+'Lewati iklan',cmd('skipAd'))}</div>
   <div class="r">${B('−10d',()=>seek(pos()-10))}${B(ic('prev'),cmd('previous'),'Sebelumnya')}${B(ic('play'),cmd('play'),'Putar','p')}${B(ic('pause'),cmd('pause'),'Jeda','p')}${B(ic('next'),cmd('next'),'Berikutnya')}${B('+10d',()=>seek(pos()+10))}</div>
   <label>Volume<input type="range" max="100" value="30" data-cmd="setVolume" data-key="volume"></label>
@@ -78,6 +121,8 @@ const views={
   return tabs+db.queue.map((v,i)=>vid(v,B(ic('x'),()=>{db.queue.splice(i,1);render()},'Hapus'),i)).join('')+
   `<div class="r g">${B(ic('mix')+'Acak',()=>{const q=db.queue;for(let i=q.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[q[i],q[j]]=[q[j],q[i]]}render()})}${B(ic('play')+'Putar semua',()=>play(db.queue[0],db.queue),'','p')}</div><input id="ln" placeholder="Nama playlist">`+B('Simpan sebagai playlist',()=>{db.lists.push({name:$('ln').value.trim()||'Playlist '+(db.lists.length+1),items:[...db.queue]});toast('Tersimpan')})},
  Atur(){return db.tvs.map((x,i)=>`<div class="c">${ic('tv')}<b class="g1">${esc(x.name)}</b>${B(i==db.cur?'Aktif':'Pakai',async()=>{db.cur=i;L.use(x);await L.connect();render()},'',i==db.cur?'p':'')}${B(ic('x'),()=>{db.tvs.splice(i,1);db.cur=0;L.use(db.tvs[0]);render()},'Hapus TV')}</div>`).join('')+
+  B('Cari TV di Wi-Fi',async()=>{if(!N)throw Error('Hanya di aplikasi Android');toast('Mencari TV…');nearby=(await N.discover()).tvs;render();toast(nearby.length?'Ketuk TV untuk menyambungkan':'TV tidak ditemukan. Buka YouTube di TV atau pakai kode')},'','p')+
+  nearby.map(x=>B(ic('tv')+esc(x.name),async()=>{const old=L.tv;try{const tv=await L.fromScreen(x.id,x.name);db.tvs=db.tvs.filter(y=>y.id!==tv.id);db.cur=db.tvs.push(tv)-1;L.use(tv);await L.connect()}catch(e){L.use(db.tvs[db.cur]||old);throw e}nearby=[];toast('TV terhubung');render()})).join('')+
   `<input id="code" inputmode="numeric" placeholder="Kode TV">`+B('Tambah TV',async()=>{const x=await L.pair($('code').value.replace(/\D/g,''));db.tvs=db.tvs.filter(y=>y.id!==x.id);db.cur=db.tvs.push(x)-1;L.use(x);save();render();await L.connect();toast('TV terhubung')},'','p')+
   B('Lihat panduan pairing',()=>{step=0;guide()})+
   B('Sambung otomatis: '+(db.auto?'nyala':'mati'),()=>{db.auto=!db.auto;render()})+
@@ -86,7 +131,7 @@ const views={
   `<small>YouTV versi ${VERSION}</small><h3>Favorit</h3>${db.fav.map(found).join('')}<h3>Riwayat</h3>${db.hist.map(found).join('')}`}
 };
 function mini(){const v=current();$('mini').innerHTML=page=='Remote'||!v?'':`<div class="g1">${B(esc(v.title),()=>go('Remote'),'','k')}</div>${B(ic(L.state.state=='1'?'pause':'play'),cmd(L.state.state=='1'?'pause':'play'),'Putar atau jeda','p')}${B(ic('next'),cmd('next'),'Berikutnya')}`}
-function render(){acts=[];cards=[];$('m').innerHTML=`<header>${page=='Tentang'?B(ic('left'),()=>go('Remote'),'Kembali','k'):''}<h1>${page}</h1>${page=='Tentang'?'':B(ic('dots'),dots,'Menu','k')}</header>`+views[page]();mini();
+function render(){acts=[];cards=[];$('m').innerHTML=`<header>${page=='Tentang'?B(ic('left'),()=>go('Remote'),'Kembali','k'):''}<h1>${page}</h1>${page=='Tentang'?'':B(ic('dots'),dots,'Menu','k')}</header>`+views[page]();mini();full();
  $('n').innerHTML=[['Remote','tv'],['Cari','search'],['Antrean','list'],['Atur','gear']].map(([p,i])=>B(ic(i)+p,()=>go(p),'',p==page?'on':'')).join('');tick()}
 const go=p=>{page=p;scrollTo(0,0);render()};
 function tick(){const b=$('bar');if(!b||busy)return;const d=+L.state.duration||0;b.value=d?pos()/d*1000:0;$('time').textContent=d?fmt(pos())+' / '+fmt(d):''}
@@ -95,27 +140,28 @@ function media(){const v=current();if(!N||!v)return;const s=L.state;
  N.update({title:v.title,playing:s.state=='1',position:pos(),duration:+s.duration||0}).then(()=>sent=key).catch(()=>{})}
 N?.addListener('media',e=>run(()=>e.action=='seek'?seek(e.position):L.send(e.action)));
 L.onstate=()=>{media();if(!busy&&!$('o').innerHTML&&!document.activeElement?.matches('input,select')){if(page=='Remote')render();else mini()}};
-// titik yang mengikuti jari di touchpad
-function knob(a,dx,dy,on){const k=$('knob');if(!k)return;
- k.style.left=Math.max(28,Math.min(a.w-28,a.ox+dx))+'px';k.style.top=Math.max(28,Math.min(a.h2-28,a.oy+dy))+'px';
- k.textContent=Math.hypot(dx,dy)<30?'OK':Math.abs(dx)>Math.abs(dy)?(dx>0?'▶':'◀'):(dy>0?'▼':'▲');
- k.className=on?'on':''}
 // klik, geser kanan, tahan, seret urutan, touchpad
 let g=null,skipClick=false;
-document.addEventListener('click',e=>{if(skipClick){skipClick=false;return}const b=e.target.closest('[data-a]');if(b)run(acts[b.dataset.a]);else if(e.target.id=='o')close()});
-document.addEventListener('pointerdown',e=>{skipClick=false;const t=e.target,card=t.closest('[data-v]'),h=t.closest('[data-h]');
+document.addEventListener('click',e=>{if(e.target.id=='exit'){setMode('dpad');return}if(skipClick){skipClick=false;return}const b=e.target.closest('[data-a]');const scr=!b&&!e.target.matches('input')&&e.target.closest('.screen');
+ if(scr){const r=scr.getBoundingClientRect(),side=e.clientX<r.left+r.width/2?-10:10,now=Date.now();
+  if(now-tap.at<350&&tap.side===side){tap={at:0};buzz();run(async()=>{await seek(pos()+side);toast(side>0?'Maju 10 detik':'Mundur 10 detik')})}else tap={at:now,side}}
+ if(b){buzz();run(acts[b.dataset.a])}else if(e.target.id=='o')close()});
+document.addEventListener('pointerdown',e=>{if(e.target.id=='pad')return;skipClick=false;const t=e.target,card=t.closest('[data-v]'),h=t.closest('[data-h]');
  busy=t.type=='range'||!!h||t.id=='pad'||!!card;
  g={x:e.clientX,y:e.clientY,h:h?+h.dataset.h:null,pad:t.id=='pad',card:!h&&!t.closest('button')?card:null,moved:false};
- if(g.pad){const r=t.getBoundingClientRect();g.ox=e.clientX-r.left;g.oy=e.clientY-r.top;g.w=r.width;g.h2=r.height;knob(g,0,0,true)}
+ stopHold();const btn=t.closest('[data-a]');if(btn&&acts[btn.dataset.a].rep){busy=true;startHold(acts[btn.dataset.a])}
+ if(g.pad){g.sx=e.clientX;g.sy=e.clientY;const r=t.getBoundingClientRect();g.ox=e.clientX-r.left;g.oy=e.clientY-r.top;g.w=r.width;g.h2=r.height;knob(g,0,0,true)}
  if(g.card)g.timer=setTimeout(()=>{skipClick=true;menu(cards[g.card.dataset.v]);g.card=null},550)});
 document.addEventListener('pointermove',e=>{if(!g)return;const dx=e.clientX-g.x,dy=e.clientY-g.y;
  if(Math.hypot(dx,dy)>10){g.moved=true;clearTimeout(g.timer)}
- if(g.pad)knob(g,dx,dy,true);
+ if(g.pad){knob(g,dx,dy,true);const x=e.clientX-g.sx,y=e.clientY-g.sy;
+  if(Math.hypot(x,y)>=55){const k=Math.abs(x)>Math.abs(y)?(x>0?'RIGHT':'LEFT'):(y>0?'DOWN':'UP');g.sx=e.clientX;g.sy=e.clientY;g.stepped=true;buzz();chain=chain.then(()=>dpad(k)).catch(err=>toast(err.message))}}
+ else if(g.moved)stopHold();
  if(g.card)g.card.style.transform=`translateX(${Math.max(0,Math.min(dx,120))}px)`});
-function end(e){if(!g)return;const a=g,dx=e.clientX-a.x,dy=e.clientY-a.y;g=null;busy=false;clearTimeout(a.timer);
+function end(e){stopHold();if(!g)return;const a=g,dx=e.clientX-a.x,dy=e.clientY-a.y;g=null;busy=false;clearTimeout(a.timer);
  if(a.pad)knob(a,dx,dy,false);
  if(e.type=='pointercancel'){if(a.card)a.card.style.transform='';return}
- if(a.pad)run(()=>dpad(Math.hypot(dx,dy)<30?'ENTER':Math.abs(dx)>Math.abs(dy)?(dx>0?'RIGHT':'LEFT'):(dy>0?'DOWN':'UP')));
+ if(a.pad){if(!a.stepped){buzz();run(()=>dpad(Math.hypot(dx,dy)<30?'ENTER':Math.abs(dx)>Math.abs(dy)?(dx>0?'RIGHT':'LEFT'):(dy>0?'DOWN':'UP')))}}
  else if(a.h!=null){const to=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-q]');if(to){db.queue.splice(+to.dataset.q,0,...db.queue.splice(a.h,1));save();render()}}
  else if(a.card){a.card.style.transform='';if(dx>80&&Math.abs(dy)<50){skipClick=true;enqueue(cards[a.card.dataset.v])}}}
 document.addEventListener('pointerup',end);document.addEventListener('pointercancel',end);
@@ -129,5 +175,9 @@ document.addEventListener('input',e=>{if(e.target.id!='q')return;clearTimeout(wa
  wait=setTimeout(async()=>{try{const a=q.trim()?await suggest(q):[];const box=$('sg');if(box&&$('q').value===q)box.innerHTML=chips(a)}catch{}},350)});
 document.addEventListener('keydown',e=>{if(e.target.id=='q'&&e.key=='Enter'){clearTimeout(wait);e.target.blur();run(()=>doSearch(e.target.value))}});
 setInterval(()=>{tick();media()},1000);
-(async()=>{for(;;){try{await L.poll()}catch{}await new Promise(r=>setTimeout(r,2000))}})();
+(async()=>{let wait=2000;for(;;){
+ try{if(!L.sid&&db.auto&&L.tv&&db.guide&&!document.hidden){await L.connect()}await L.poll();wait=2000}
+ catch(e){if(!/time.?d? ?out/i.test(e.message)){L.sid=null;wait=Math.min(wait*2,30000)}}
+ await new Promise(r=>setTimeout(r,wait))}})();
+setInterval(()=>{if(up()!==shown&&page=='Remote'&&!busy&&!$('o').innerHTML&&!document.activeElement?.matches('input,select')){shown=up();render()}},1000);
 theme();render();if(!db.guide)guide();else if(db.auto&&L.tv)run(()=>L.connect());

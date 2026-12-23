@@ -17,6 +17,12 @@ const L = {
     const s = asJson(r.data).screen;
     return {id:s.screenId, token:s.loungeToken, name:s.name, device:crypto.randomUUID()};
   },
+  async fromScreen(id, name) {
+    this.tv = {id, name, device:crypto.randomUUID()};
+    await this.refresh();
+    return this.tv;
+  },
+  canAuto: () => true,
   use(tv) { this.tv=tv; this.sid=this.gs=this.aid=null; this.state={}; },
   async refresh() {
     const r = await http(API+'/pairing/get_lounge_token_batch', {method:'POST', body:{screen_ids:this.tv.id}});
@@ -28,6 +34,10 @@ const L = {
       if (!part.trim()) continue;
       for (const [id, [type, ...a]] of JSON.parse(part)) {
         this.aid = id;
+        if (type === 'loungeStatus') this.online = JSON.parse(a[0].devices).some(d => d.type === 'LOUNGE_SCREEN');
+        else if (type === 'loungeScreenConnected' || type === 'nowPlaying') this.online = true;
+        if (type === 'loungeScreenDisconnected') this.online = false;
+        if (type === 'onVolumeChanged') this.volume = +a[0].volume;
         if (type === 'c') this.sid = a[0];
         else if (type === 'S') this.gs = a[0];
         else if (type === 'nowPlaying' || type === 'onStateChange') {
@@ -43,7 +53,7 @@ const L = {
       capabilities:'que,dsdtr,atp,vsp', magnaKey:'cloudPairedDevice', ui:'false', theme:'cl', loungeIdToken:this.tv.token}});
     if (r.status === 401 && retry) { await this.refresh(); return this.connect(false); }
     if (r.status !== 200) throw Error('TV tidak merespons. Buka YouTube di TV');
-    this.ofs = 0; this.read(r.data);
+    this.ofs = 0; this.online = true; this.read(r.data);
     if (!this.sid) throw Error('Gagal tersambung ke TV');
   },
   params(extra) {
@@ -51,13 +61,17 @@ const L = {
       device:'REMOTE_CONTROL', app:'youtube-desktop', VER:'8', v:'2', ...extra});
   },
   async send(cmd, args={}, retry=true) {
-    if (!this.sid) await this.connect();
+    if (!this.sid) {
+      if (!this.tv || !this.canAuto()) throw Error('Harus Tersambung Ke TV');
+      await this.connect();
+    }
     const body = {count:1, ofs:this.ofs, req0__sc:cmd};
     for (const k in args) body['req0_'+k] = args[k];
     this.ofs++;
     const r = await http(API+'/bc/bind?'+this.params({RID:this.ofs+1}), {method:'POST', body});
     if ([400,401,410].includes(r.status) && retry) {
       this.sid = null; if (r.status === 401) await this.refresh();
+      await this.connect();
       return this.send(cmd, args, false);
     }
     if (r.status !== 200) throw Error('TV menolak perintah');

@@ -32,3 +32,12 @@ header{display:flex;align-items:center;gap:8px}header h1{flex:1}
 #pad{position:relative;overflow:hidden}
 #knob{position:absolute;width:56px;height:56px;margin:-28px;border-radius:50%;background:var(--p);color:#fff;display:grid;place-content:center;font-style:normal;font-weight:700;box-shadow:0 0 0 10px color-mix(in srgb,var(--p) 25%,transparent);opacity:0;transform:scale(.6);transition:opacity .35s,transform .35s;pointer-events:none}
 #knob.on{opacity:1;transform:scale(1);transition:none}
+.dot{width:12px;height:12px;border-radius:50%;background:#e53935;flex:none}.dot.on{background:#2ecc71}.screen,.c .g1{touch-action:manipulation}
+#pad{position:fixed;inset:0;height:auto;border-radius:0;z-index:2;background:var(--bg);display:grid;place-content:center;text-align:center;line-height:2;color:#888;touch-action:none;overflow:hidden}
+#pad p{pointer-events:none}
+#knob{position:fixed;width:26px;height:26px;margin:-13px;border-radius:50%;background:#e53935;box-shadow:0 0 0 6px #e5393533;opacity:0;transform:none;transition:opacity .3s;pointer-events:none;padding:0}
+#knob.on{opacity:1;transform:none}
+#exit{position:fixed;z-index:2;top:calc(14px + env(safe-area-inset-top));right:14px}
+.casing{background:#1b1b1d;color:#fff;border-radius:48px;padding:20px 16px 28px;display:flex;flex-direction:column;gap:12px;box-shadow:0 8px 24px #0006}
+.casing button{background:#34343a;color:#fff;min-height:58px;font-size:16px;gap:4px}.casing button.p{background:var(--p)}.casing .d{background:#27272b}
+.tag2{display:flex;gap:8px;align-items:center;justify-content:center;font-size:14px}
